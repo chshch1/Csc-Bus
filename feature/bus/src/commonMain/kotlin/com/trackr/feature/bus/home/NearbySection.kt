@@ -154,9 +154,9 @@ private fun NearbyStopCard(
 @Composable
 private fun NearbyLineRow(line: NearbyLineUi, onClick: () -> Unit) {
     val dimens = TrackrTheme.dimens
-    // 线路号最多占页宽 3/8，超长专线名一律截断，把宽度留给方向和到站
+    // 线路号最多占页宽 1/3，超长专线名一律截断，把宽度留给方向和到站
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val badgeMax = maxWidth * 3 / 8
+        val badgeMax = maxWidth * 1 / 3
         Row(
             modifier = Modifier
                 .fillMaxWidth()
