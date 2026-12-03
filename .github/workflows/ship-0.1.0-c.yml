@@ -1,0 +1,33 @@
+name: Ship 0.1.0 (badge 3/8)
+
+on:
+  push:
+    paths:
+      - '.github/workflows/ship-0.1.0-c.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  ship:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Drop old v0.1.0 release and tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete v0.1.0 --yes --cleanup-tag || true
+          gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/v0.1.0" || true
+      - name: Dispatch release build with patch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PATCH_URL: https://aka.doubaocdn.com/s/cjfZIe8vYc
+          PATCH_SHA256: 3db4f7973ff6a84e799fcec175f694421dee9ae29ed4269537b1a655a4e0db4a
+        run: |
+          gh workflow run build-apk.yml --ref main \
+            -f build_type=release \
+            -f version=0.1.0 \
+            -f patch_url="$PATCH_URL" \
+            -f patch_sha256="$PATCH_SHA256"
