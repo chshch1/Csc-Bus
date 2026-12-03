@@ -416,7 +416,7 @@ private fun StopLineRow(
         modifier = Modifier.fillMaxWidth()
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val badgeMaxWidth = maxWidth * 3 / 8
+        val badgeMaxWidth = maxWidth * 1 / 3
         Row(
             modifier = Modifier
                 .fillMaxWidth()
