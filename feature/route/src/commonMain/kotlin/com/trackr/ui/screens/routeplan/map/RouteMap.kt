@@ -432,13 +432,14 @@ private fun DrawScope.drawCenteredHint(
     )
 }
 
-/** 左下角的「线路示意」角标（锚点是角标自身的左下角） */
+/** 左下角的「线路示意」角标（水平按中心点定位，竖直按底边定位） */
 private fun DrawScope.drawSketchBadge(
     textMeasurer: TextMeasurer,
     text: String,
     color: Color,
     background: Color,
-    bottomLeft: Offset
+    centerX: Float,
+    bottomY: Float
 ) {
     val layout = textMeasurer.measure(
         text = AnnotatedString(text),
@@ -446,8 +447,9 @@ private fun DrawScope.drawSketchBadge(
     )
     val padH = 6.dp.toPx()
     val padV = 3.dp.toPx()
-    val left = bottomLeft.x
-    val top = bottomLeft.y - (layout.size.height + padV * 2)
+    val boxWidth = layout.size.width + padH * 2
+    val left = centerX - boxWidth / 2
+    val top = bottomY - (layout.size.height + padV * 2)
     drawRoundRect(
         color = background,
         topLeft = Offset(left, top),
@@ -511,8 +513,9 @@ private fun DrawScope.drawScaleBar(
         text = "线路示意",
         color = badgeColor,
         background = badgeBackground,
-        // 锚点直接以比例尺横线为基准（横线上方 24dp），不依赖文字排版返回的高度，
-        // 避免 measure 与实绘位置有出入时角标背景把刻度文字盖住
-        bottomLeft = Offset(left, y - 24.dp.toPx())
+        // 水平与刻度文字同轴：都对齐比例尺横线中点；
+        // 竖直以横线为基准（上方 24dp），不依赖文字排版返回的高度
+        centerX = left + barPx / 2,
+        bottomY = y - 24.dp.toPx()
     )
 }
