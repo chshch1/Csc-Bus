@@ -1,0 +1,115 @@
+name: Sync Update Metadata
+
+# 发布 Release 时把版本元数据写到 main 的 release/ 目录（不再使用 update 分支）。
+# 只监听 release published：changelog 直接用 Release 正文，且不依赖「上一个 tag 是否在当前历史里」。
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Tag name（手动补写时用，如 v1.0.8）'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-metadata-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Resolve version
+        run: |
+          set -euo pipefail
+          TAG="${{ github.event.inputs.tag_name || github.event.release.tag_name }}"
+          case "$TAG" in
+            v*) ;;
+            *) echo "::error::tag 必须以 v 开头，当前：$TAG"; exit 1 ;;
+          esac
+          VN="${TAG#v}"
+          CORE="${VN%%-*}"
+          IFS=. read -r MA MI PA <<< "$CORE"
+          MA=${MA:-0}; MI=${MI:-0}; PA=${PA:-0}
+          VC=$(( 1000000 + 10#$MA * 10000 + 10#$MI * 100 + 10#$PA ))
+          ASSET="CZBus_v${VN}_release.apk"
+          {
+            echo "TAG_NAME=$TAG"
+            echo "VERSION_NAME=$VN"
+            echo "VERSION_CODE=$VC"
+            echo "ASSET_NAME=$ASSET"
+          } >> "$GITHUB_ENV"
+          echo "tag=$TAG vn=$VN vc=$VC asset=$ASSET"
+
+      - name: Write metadata
+        env:
+          RELEASE_BODY: ${{ github.event.release.body }}
+          REPO: ${{ github.repository }}
+          OUT_DIR: release
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, datetime
+          tag = os.environ["TAG_NAME"]; vn = os.environ["VERSION_NAME"]
+          vc = int(os.environ["VERSION_CODE"]); asset = os.environ["ASSET_NAME"]
+          repo = os.environ["REPO"]; out_dir = os.environ["OUT_DIR"]
+          changelog = (os.environ.get("RELEASE_BODY") or "").strip()
+          if not changelog:
+              try:
+                  changelog = subprocess.check_output(["git", "log", "-1", "--pretty=format:%s"], text=True).strip()
+              except Exception:
+                  changelog = ""
+          if not changelog:
+              changelog = f"发布版本 {tag}"
+          names = ["update.json"]
+          min_supported, force = 1, False
+          first = os.path.join(out_dir, names[0])
+          if os.path.exists(first):
+              try:
+                  with open(first, encoding="utf-8") as f:
+                      old = json.load(f)
+                  min_supported = old.get("minSupportedVersionCode", 1)
+                  force = old.get("forceUpdate", False)
+              except Exception as e:
+                  print(f"warn: 旧元数据读不出来：{e}")
+          data = {
+              "versionCode": vc, "versionName": vn,
+              "minSupportedVersionCode": min_supported, "changelog": changelog,
+              "downloadUrl": f"https://github.com/{repo}/releases/tag/{tag}",
+              "downloadUrls": {"arm64-v8a": f"https://github.com/{repo}/releases/download/{tag}/{asset}"},
+              "publishTime": datetime.date.today().isoformat(), "forceUpdate": force,
+          }
+          os.makedirs(out_dir, exist_ok=True)
+          for n in names:
+              with open(os.path.join(out_dir, n), "w", encoding="utf-8") as f:
+                  json.dump(data, f, ensure_ascii=False, indent=2)
+                  f.write("\n")
+          print(json.dumps(data, ensure_ascii=False, indent=2))
+          PY
+
+      - name: Commit and push to main
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add release/update.json
+          if git diff --staged --quiet; then echo "元数据无变化，不提交"; exit 0; fi
+          git commit -q -m "chore(release): ${TAG_NAME} 版本元数据"
+          if ! git push origin HEAD:main; then
+            echo "push 被拒，rebase 后重试"
+            git fetch origin main
+            git rebase origin/main
+            git push origin HEAD:main
+          fi
