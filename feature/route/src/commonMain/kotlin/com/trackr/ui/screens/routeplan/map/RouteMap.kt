@@ -247,28 +247,18 @@ fun RouteMap(
                 }
             }
 
-            // 5. 比例尺（左下角，随视野自动选一个整长度）；返回刻度文字上沿，供角标避让
-            val scaleLabelTop = drawScaleBar(
+            // 5. 比例尺（左下角，随视野自动选一个整长度）+ 上方「线路示意」角标
+            // 两者在同一个绘制函数里按同一份排版结果定位，保证角标稳定压在刻度文字上方、不遮挡
+            drawScaleBar(
                 sketch = sketch,
                 color = colorScheme.onSurfaceVariant,
+                badgeColor = colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                badgeBackground = colorScheme.surface.copy(alpha = 0.85f),
                 width = size.width,
                 height = size.height,
                 bottomInsetPx = bottomPaddingPx,
                 textMeasurer = textMeasurer
             )
-
-            // 6. 左下角注明是示意（避免误以为是可交互底图）
-            // 角标整体压在比例尺刻度文字上方 4dp，避免与「500 m」这行文字重叠
-            if (scaleLabelTop != null) {
-                drawSketchBadge(
-                    textMeasurer = textMeasurer,
-                    text = "线路示意",
-                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                    background = colorScheme.surface.copy(alpha = 0.85f),
-                    // 与比例尺左端（20.dp）对齐
-                    bottomLeft = Offset(20.dp.toPx(), scaleLabelTop - 4.dp.toPx())
-                )
-            }
         }
 
         // 回到定位：贴着底部方案面板上沿；没有定位时不显示
@@ -471,27 +461,30 @@ private fun DrawScope.drawSketchBadge(
 }
 
 /**
- * 比例尺：挑一个接近 72dp 的整长度（20 m ~ 5 km）。
- * 刻度文字（如「500 m」）在横线正中；返回值是这行文字的上沿，供「线路示意」角标避让。
+ * 比例尺 + 上方「线路示意」角标。
+ * - 刻度文字（如「1 km」）水平居中于横线；
+ * - 角标在同一函数里定位，底边压在刻度文字上沿再上移 8dp，避免背景盖住文字。
  */
 private fun DrawScope.drawScaleBar(
     sketch: MapSketch,
     color: Color,
+    badgeColor: Color,
+    badgeBackground: Color,
     width: Float,
     height: Float,
     bottomInsetPx: Float,
     textMeasurer: TextMeasurer
-): Float? {
+) {
     val metersPerPixel = sketch.metersPerPixel()
-    if (metersPerPixel.isNaN() || metersPerPixel <= 0.0) return null
+    if (metersPerPixel.isNaN() || metersPerPixel <= 0.0) return
     val targetPx = 72.dp.toPx()
     val candidates = listOf(20, 50, 100, 200, 500, 1000, 2000, 5000)
-    val meters = candidates.minByOrNull { abs(it / metersPerPixel - targetPx) } ?: return null
+    val meters = candidates.minByOrNull { abs(it / metersPerPixel - targetPx) } ?: return
     val barPx = (meters / metersPerPixel).toFloat()
-    if (barPx.isNaN() || barPx < 8f || barPx > width * 0.6f) return null
+    if (barPx.isNaN() || barPx < 8f || barPx > width * 0.6f) return
 
     val label = if (meters >= 1000) "${meters / 1000} km" else "$meters m"
-    val layout = textMeasurer.measure(
+    val labelLayout = textMeasurer.measure(
         text = AnnotatedString(label),
         style = TextStyle(fontSize = 9.sp, color = color)
     )
@@ -506,9 +499,20 @@ private fun DrawScope.drawScaleBar(
         Offset(left + barPx, y + 3.dp.toPx()),
         strokeWidth = 2.dp.toPx()
     )
-    // 文字与横线居中对齐，不再贴左端
-    val labelLeft = left + (barPx - layout.size.width) / 2
-    val labelTop = y - layout.size.height - 4.dp.toPx()
-    drawText(textLayoutResult = layout, topLeft = Offset(labelLeft, labelTop))
-    return labelTop
+
+    // 刻度文字居中于横线；排版高度偶尔报 0，兜底按 12dp 算，避免文字压到横线
+    val labelH: Float = labelLayout.size.height.let { if (it > 0) it.toFloat() else 12.dp.toPx() }
+    val labelLeft = left + (barPx - labelLayout.size.width) / 2
+    val labelTop = y - labelH - 4.dp.toPx()
+    drawText(textLayoutResult = labelLayout, topLeft = Offset(labelLeft, labelTop))
+
+    drawSketchBadge(
+        textMeasurer = textMeasurer,
+        text = "线路示意",
+        color = badgeColor,
+        background = badgeBackground,
+        // 锚点直接以比例尺横线为基准（横线上方 24dp），不依赖文字排版返回的高度，
+        // 避免 measure 与实绘位置有出入时角标背景把刻度文字盖住
+        bottomLeft = Offset(left, y - 24.dp.toPx())
+    )
 }
