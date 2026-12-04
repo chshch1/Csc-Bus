@@ -43,7 +43,7 @@
 - **内置更新**：检查、下载、校验、安装都在 App 内完成，更新元数据放在本仓库的 `release/` 目录，不依赖应用商店。
 - **首页与详情页统一布局**：附近站点和站点详情都改成「方向一行 + 运营时间一行，到站时间右对齐两行」。
 
-安装包约 48 MB，其中约 42 MB 是高德 3D 地图 SDK（地图渲染引擎），业务代码与资源合计不到 10 MB。
+Release 包只出 `arm64-v8a` 一个 APK，当前约 7 MiB；3D 地图原生库与地图资源已在打包阶段排除，路线规划页由 Compose Canvas 自绘线路示意，不打包地图渲染引擎。
 
 ---
 
@@ -67,7 +67,7 @@
 ### 路线规划
 
 - 输入起终点，用高德公交算路给出换乘方案，按「最快 / 少换乘 / 少走路」标注。
-- 地图上绘制每段步行与公交折线；没有地图 Key 时只显示方案卡片，不影响算路。
+- 规划页用 Compose Canvas 自绘步行与公交折线；未配置 Android Key 时显示纯色背景，不影响搜索与算路。
 - 方案可存成收藏路线，也可以直接开始跟踪其中一程。
 
 ### 搜索
@@ -78,8 +78,8 @@
 
 - **通知**：常驻跟踪进度通知、到站提醒通知；小米设备适配焦点通知。
 - **桌面微件**：Glance 实现，展示收藏站点到站信息，由 WorkManager 周期刷新。
-- **长辈版**：单列大字号界面，无底部页签与地图规划；系统字体放到 2 倍文字也不被裁，按钮不小于 64 dp。
-- **主题**：浅色 / 深色跟随系统或手动选择，可换配色风格与主题色；地图同步切换夜间样式。
+- **长辈版**：单列大字号界面，无底部页签与路线规划；系统字体放到 2 倍文字也不被裁，按钮不小于 64 dp。
+- **主题**：浅色 / 深色跟随系统或手动选择，可换配色风格与主题色；线路示意随主题切换配色。
 
 ### 内置更新
 
@@ -108,7 +108,7 @@
 :feature:search      搜索
 :feature:stop        站点详情、一起等
 :feature:line        线路详情、时刻表
-:feature:route       路线规划、路线详情、高德地图
+:feature:route       路线规划、路线详情、自绘线路示意
 :feature:favorites   收藏编辑与分组排序
 :feature:me          我的、定时提醒、高德 Key、主题设置、关于与更新
 ```
@@ -117,7 +117,7 @@
 
 - UI 走单向数据流：`ViewModel` 暴露 `StateFlow<UiState>`，页面是无状态的 `Screen(state, onEvent)`。
 - 功能模块只依赖 `:core:*`，模块之间不互相依赖；跨模块组件下沉到 `:core:ui`。
-- Android 专有能力（定位、签名、乘车码、焦点通知、更新安装）放在 `:androidApp`；高德地图 SDK 只出现在 `:feature:route` 的 `androidMain`，`commonMain` 只依赖接口。
+- Android 专有能力（定位、签名、乘车码、焦点通知、更新安装）放在 `:androidApp`；高德搜索 / 定位 / 算路 SDK 只出现在 `:feature:route` 的 `androidMain`，`commonMain` 只依赖接口。
 - 不同功能的改动分开提交，提交信息沿用 `type(scope): 描述`。
 
 ---
@@ -133,7 +133,7 @@
 | 网络 | Ktor 3.6（OkHttp 引擎）、Kotlinx Serialization |
 | 本地存储 | Room 2.8（SQLite）、DataStore Preferences |
 | 桌面微件 | Glance 1.2、WorkManager |
-| 地图与算路 | 高德一体化包 `3dmap-location-search 11.3.100_loc11.3.101_sea9.8.1`，另有只走 Web 的算路通道 |
+| 定位 / 搜索 / 算路 | 高德一体化包 `3dmap-location-search 11.3.100_loc11.3.101_sea9.8.1`（3D 地图引擎 so 与资源不打包），另有只走 Web 的算路通道 |
 | 构建 | Gradle 9.8、AGP 9.5、Version Catalogs、约定插件、R8 全模式压缩 |
 | 性能 | Baseline Profile、Macrobenchmark、Compose 稳定性配置 |
 | 测试 | JUnit 4、Robolectric、Turbine、Ktor MockEngine、Jacoco |
@@ -176,12 +176,12 @@
 
 | 产物 | 大小 |
 | :--- | :--- |
-| `androidApp/build/outputs/apk/release/androidApp-arm64-v8a-release.apk` | 约 48 MB |
+| `androidApp/build/outputs/apk/release/androidApp-arm64-v8a-release.apk` | 约 7 MiB（arm64-v8a） |
 
 产物命名与版本号规则：
 
-- 资产名 `CZBus_v<版本>_release.apk`，例如 `CZBus_v1.0.8_release.apk`（`<版本>` 就是 `versionName`）。
-- 推 `vX.Y.Z` 这样的 tag 时，CI 会把 `versionName` 设为 `X.Y.Z`，`versionCode` 算成 `1000000 + X*10000 + Y*100 + Z`（`v1.0.8` → `1010008`）。
+- 资产名 `CZBus_v<版本>_release.apk`，例如 `CZBus_v0.1.0_release.apk`（`<版本>` 就是 `versionName`）。
+- 推 `vX.Y.Z` 这样的 tag 时，CI 会把 `versionName` 设为 `X.Y.Z`，`versionCode` 算成 `1000000 + X*10000 + Y*100 + Z`（`v0.1.0` → `1000100`）。
 - 构建完用 `aapt2 dump badging` 读产物比对 `versionName` / `versionCode`，不一致直接失败。
 
 本地构建默认 `versionName 0.1.13` / `versionCode 21`，可用 `-Ptrackr.versionName` / `-Ptrackr.versionCode` 覆盖。
@@ -199,7 +199,7 @@
 
 ## 🔄 内置更新通道
 
-更新检查不经过应用商店，元数据放在本仓库的 **`release/` 目录**（跟着 main 分支走，只存两个 JSON）。
+更新检查不经过应用商店，元数据放在本仓库的 **`release/` 目录**（跟着 main 分支走，只存更新元数据 JSON）。
 
 App 内依次尝试三个地址，任一成功即可：
 
@@ -213,12 +213,12 @@ https://cdn.jsdelivr.net/gh/chshch1/Csc-Bus@main/release/update.json
 
 ```json
 {
-  "versionCode": 1010008,
-  "versionName": "1.0.8",
+  "versionCode": 1000100,
+  "versionName": "0.1.0",
   "minSupportedVersionCode": 1,
   "forceUpdate": false,
   "downloadUrls": {
-    "arm64-v8a": "https://github.com/chshch1/Csc-Bus/releases/download/v1.0.8/CZBus_v1.0.8_release.apk"
+    "arm64-v8a": "https://github.com/chshch1/Csc-Bus/releases/download/v0.1.0/CZBus_v0.1.0_release.apk"
   },
   "changelog": "取自 Release 正文本"
 }
@@ -231,7 +231,7 @@ https://cdn.jsdelivr.net/gh/chshch1/Csc-Bus@main/release/update.json
 3. 安装包 `versionCode` 必须大于当前已装版本。
 4. 安装包签名摘要、包名必须与当前应用一致，防止被替换成第三方重签包。
 
-> 1.0.8 及更早的包读的是 `update` 分支，该分支已于 2026-12-02 删除（删前已把元数据指向 1.0.9）。从 1.0.9 起统一读 `release/`；旧包如需升级，请下载安装包手动安装。
+> 旧版 `com.czbus` 与当前 `com.csc.czbus` 包名不同，系统视为两个独立应用，不能覆盖安装，App 内也不会提示升级；需要迁移的用户请从 Releases 手动下载当前 APK 安装，收藏与定时提醒需重新设置。
 
 发版顺序固定为：推 tag → 等 `Build APK` 产出并挂 Release → `Sync Update Metadata` 写元数据 → 打开 App 检查更新应看到新版本。
 
@@ -239,31 +239,31 @@ https://cdn.jsdelivr.net/gh/chshch1/Csc-Bus@main/release/update.json
 
 ## 🔑 高德 SDK 用法
 
-路线规划页的地图与公交算路依赖高德。这一节说明项目里怎么用，以及自己构建时怎么配 Key。
+地点联想、定位与公交算路依赖高德；线路示意由 Compose Canvas 自绘，不使用高德 3D 地图视图。这一节说明项目里怎么用，以及自己构建时怎么配 Key。
 
 ### 用到了哪些能力
 
 | 能力 | 实现 | 使用哪个 Key |
 | :--- | :--- | :--- |
-| 平面地图渲染：方案折线、起终点标记、定位蓝点、夜间样式 | `TextureMapView` + `AMap` | Android 平台 Key |
+| 线路示意：方案折线、起终点标记、定位蓝点（Compose Canvas 自绘，不打包 3D 地图引擎） | `RouteMap` | 不需要地图视图 Key |
 | 地点输入提示（起点 / 终点联想） | `Inputtips`（search SDK） | Android 平台 Key |
 | 公交算路（换乘方案、步行段、票价） | `RouteSearch`（search SDK） | Android 平台 Key |
 | 算路兜底 | `restapi.amap.com` 的公交路径规划接口 | Web 服务 Key |
 | 定位 | 系统 `LocationManager` | 不需要 |
 
-依赖只有一个一体化包，地图、定位、搜索都在里面：
+依赖只有一个一体化包，定位、搜索与公交算路都在里面；3D 地图引擎的 `.so` 与地图资源在 `:androidApp` 打包阶段排除：
 
 ```kotlin
 amap-search = { group = "com.amap.api", name = "3dmap-location-search", version = "11.3.100_loc11.3.101_sea9.8.1" }
 ```
 
-它只出现在 `:feature:route` 的 `androidMain` 与 `:androidApp` 的构建配置中，`commonMain` 不引用高德类。选 `11.2.100` 以上是因为从该版本起 `.so` 按 16 KB 页对齐，低于它的版本在 16 KB 页大小的新设备上会加载失败。
+它只出现在 `:feature:route` 的 `androidMain` 与 `:androidApp` 的构建配置中，`commonMain` 不引用高德类。选 `11.2.100` 以上是因为从该版本起保留的定位 / 搜索原生库按 16 KB 页对齐，低于它的版本在 16 KB 页大小的新设备上会加载失败。
 
 ### 两类 Key 严格分开
 
 | Key 类型 | 用途 | 是否绑定包名 |
 | :--- | :--- | :--- |
-| Android 平台 Key | 地图渲染、输入提示、公交算路 SDK | 是，绑定包名 + 签名 SHA-1 |
+| Android 平台 Key | 定位、输入提示、公交算路 SDK | 是，绑定包名 + 签名 SHA-1 |
 | Web 服务 Key | `restapi.amap.com` 算路兜底 | 否 |
 
 两个槽位分别存储、互不回落（`AmapKeyRepository`），生效优先级相同：
@@ -272,7 +272,7 @@ amap-search = { group = "com.amap.api", name = "3dmap-location-search", version 
 App 内「我的 → 高德 Key」填的  >  local.properties / 环境变量注入的  >  空
 ```
 
-两个槽都没有时，底栏不显示「路线」页签；只有 Web 服务 Key 时页签显示、能算路但不画地图；只有 Android Key 时地图与算路都可用。
+两个槽都没有时，底栏不显示「路线」页签；只有 Web 服务 Key 时页签显示、能搜索与算路，但不显示自绘线路示意区；只有 Android Key 时线路示意与算路 SDK 通道都可用。
 
 ### 配置 Key
 
@@ -301,15 +301,15 @@ AMAP_WEB_KEY=你的 Web 服务 Key
 
 ### 初始化顺序与降级
 
-初始化固定成这条链，顺序错了会一直黑屏：`BuildConfig` 注入 Key → 用户同意隐私说明（`MapsInitializer` / `ServiceSettings` / `AMapLocationClient` 一起做合规声明）→ 三处 `setApiKey` → 才允许创建 `TextureMapView`。运行期换 Key 会销毁并重建地图实例。
+初始化固定成这条链：`BuildConfig` 注入 Key → 用户同意隐私说明（`ServiceSettings` / `AMapLocationClient` 一起做合规声明）→ `ServiceSettings` 与 `AMapLocationClient` `setApiKey`。运行期换 Key 会重新注入 SDK Key，线路示意由 Compose 状态驱动重建。
 
 | 情况 | 界面表现 |
 | :--- | :--- |
 | 两个 Key 都没有 | 底栏不显示「路线」页签，其他功能不受影响 |
-| 只有 Web 服务 Key | 路线页可算路，不显示地图区域 |
-| Android Key 无效或未绑定当前签名 | 地图区显示失败原因与「重试」，算路仍可回落 Web |
-| 15 秒内底图没画出来 | 浮层提示检查包名、SHA-1，或是否把 Web Key 当成了地图 Key |
-| x86 / x86_64 模拟器 | 缺少原生库，地图不可用，请用真机或 arm 模拟器 |
+| 只有 Web 服务 Key | 路线页可搜索与算路，显示纯色背景，不画线路示意 |
+| Android Key 无效或未绑定当前签名 | SDK 通道鉴权失败后自动回落 Web 服务通道，算路不受影响 |
+| 未同意隐私说明 | 高德 SDK 调用被拦截，需在 Key 页重新同意隐私说明 |
+| x86 / x86_64 模拟器 | 本包只出 `arm64-v8a`，请用真机或 arm 模拟器 |
 
 ---
 
@@ -343,7 +343,7 @@ AMAP_WEB_KEY=你的 Web 服务 Key
 - [chelaile-mcp](https://github.com/PeanutSplash/chelaile-mcp)：车来了数据协议与参数参考。
 - [BusFleetTracker-GuiYang-Public-Transit](https://github.com/mage802/BusFleetTracker-GuiYang-Public-Transit)：公交数据分析与跟踪实现参考。
 
-地图与公交算路由 [高德开放平台](https://lbs.amap.com/) 提供。
+定位、地点搜索与公交算路由 [高德开放平台](https://lbs.amap.com/) 提供。
 
 ---
 
