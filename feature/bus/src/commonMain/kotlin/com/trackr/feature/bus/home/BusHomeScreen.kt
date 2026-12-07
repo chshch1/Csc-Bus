@@ -88,6 +88,9 @@ internal object BusHomeTags {
     /** 卡片左边的分组色条，[cardTag] 是那张卡的 testTag */
     fun accentStripe(cardTag: String) = "${cardTag}_accent"
     fun nearbyStop(key: String) = "bus_home_nearby_$key"
+
+    /** 附近站一行的方向列（宽度由 weight 分配，测试断布局用，不受字体测量影响） */
+    fun nearbyLineDirection(lineName: String) = "bus_home_nearby_dir_$lineName"
 }
 
 /**

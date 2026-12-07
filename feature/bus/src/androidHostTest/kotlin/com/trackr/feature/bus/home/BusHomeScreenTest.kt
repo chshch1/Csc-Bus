@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
@@ -293,25 +294,38 @@ class BusHomeScreenTest {
 
     @Test
     fun nearbyStop_longLineName_keepsDirectionAndArrival() {
-        // 长线路名占满自己那一行后省略，不能把终点方向压没；到站信息在第二行，靠右对齐
-        setContent(stateOf(nearbyLineName = "盘龙大观园河西旅游专线"))
+        val longName = "盘龙大观园河西旅游专线"
+        setContent(stateOf(nearbyLineName = longName))
 
         composeTestRule.onNodeWithTag(BusHomeTags.LIST).performScrollToNode(hasText("→ 蛇口港"))
-        val row = composeTestRule.onNodeWithText("→ 蛇口港").fetchSemanticsNode()
+
+        val badge = composeTestRule.onNodeWithText(longName, useUnmergedTree = true).fetchSemanticsNode()
+        val dirCol = composeTestRule.onNodeWithTag(BusHomeTags.nearbyLineDirection(longName), useUnmergedTree = true)
+            .fetchSemanticsNode()
         val direction = composeTestRule.onNodeWithText("→ 蛇口港", useUnmergedTree = true)
             .assertIsDisplayed().fetchSemanticsNode()
-        val directionWidth = with(composeTestRule.density) { direction.boundsInRoot.width.toDp() }
-        assertTrue("终点方向被线路名挤没了：$directionWidth", directionWidth > 60.dp)
-        composeTestRule.onNodeWithText("盘龙大观园河西旅游专线").assertIsDisplayed()
 
+        // 方向列是 weight 分出来的，宽度不受字体测量影响。
+        // Robolectric 没有真实字体，文字宽度会退化成约 1dp/字（5 个字的「→ 蛇口港」只有 5dp），
+        // 所以不能拿文字节点的 dp 宽度当断言，只能断方向列本身。
+        val dirWidth = with(composeTestRule.density) { dirCol.boundsInRoot.width.toDp() }
+        assertTrue("方向列被线路名压到只剩 $dirWidth", dirWidth > 80.dp)
+        assertTrue("方向列压在线路号上", dirCol.boundsInRoot.left >= badge.boundsInRoot.right)
+        assertTrue("方向文字超出方向列", direction.boundsInRoot.right <= dirCol.boundsInRoot.right)
+
+        // 到站列在方向列右侧，不能压到方向上（附近区在列表下方）
         val arrival = composeTestRule.onAllNodes(hasText("分钟", substring = true), useUnmergedTree = true)
             .fetchSemanticsNodes()
-            .single { it.boundsInRoot.top >= direction.boundsInRoot.bottom }
-        assertTrue("到站时间没在第二行", arrival.boundsInRoot.top >= direction.boundsInRoot.bottom)
+            .single { it.boundsInRoot.top > 300f }
+        assertTrue("到站压到方向列上", arrival.boundsInRoot.left >= dirCol.boundsInRoot.right)
+
+        // 到站小字在到站大字下一行，并且贴着右边（只剩页面边距）
         val small = composeTestRule.onNodeWithText("还有 4 站", useUnmergedTree = true)
             .assertIsDisplayed().fetchSemanticsNode()
-        val gap = with(composeTestRule.density) { (row.boundsInRoot.right - small.boundsInRoot.right).toDp() }
-        assertTrue("第二行没右对齐，右边还空 $gap", gap < 24.dp)
+        assertTrue("到站小字没在第二行", small.boundsInRoot.top >= arrival.boundsInRoot.bottom)
+        val root = composeTestRule.onRoot(useUnmergedTree = true).fetchSemanticsNode()
+        val gap = with(composeTestRule.density) { (root.boundsInRoot.right - small.boundsInRoot.right).toDp() }
+        assertTrue("第二行没右对齐，右边还空 $gap", gap < 32.dp)
     }
 
     @Test
@@ -360,8 +374,11 @@ class BusHomeScreenTest {
     }
 
     @Test
-    fun favorites_collapsesOverFourItems_andExpandsOnToggle() {
-        val items = (1..6).map { i ->
+    fun favorites_collapsesOverLimit_andExpandsOnToggle() {
+        // 折叠阈值是 COLLAPSED_FAVORITES_LIMIT（6）：用「阈值 + 2」条数据，多出的 2 条被折起来。
+        // 别写死 4 条的老数字——阈值 1.0.21 从 4 调到 6 后，6 条正好等于阈值、不会折叠。
+        val visible = COLLAPSED_FAVORITES_LIMIT
+        val items = (1..(visible + 2)).map { i ->
             val stop = fav.copy(id = "f$i", lineId = "l$i", lineName = "L$i", targetStopName = "站$i")
             FavoriteItem.Stop(stop, groupId = null, sortOrder = i)
         }
@@ -376,22 +393,23 @@ class BusHomeScreenTest {
             }
         }
 
-        // 默认只显示前 4 条 + 底部展开按钮
+        // 默认只显示前 COLLAPSED_FAVORITES_LIMIT 条 + 底部展开按钮
         composeTestRule.onNodeWithTag(BusHomeTags.favoriteRow(items[0].key)).assertIsDisplayed()
         composeTestRule.onNodeWithTag(BusHomeTags.LIST).performScrollToNode(hasText("展开全部（还有 2 条）"))
-        composeTestRule.onNodeWithTag(BusHomeTags.favoriteRow(items[3].key)).assertIsDisplayed()
-        assertEquals(0, composeTestRule.onAllNodesWithTag(BusHomeTags.favoriteRow(items[4].key)).fetchSemanticsNodes().size)
+        composeTestRule.onNodeWithTag(BusHomeTags.favoriteRow(items[visible - 1].key)).assertIsDisplayed()
+        assertEquals(0, composeTestRule.onAllNodesWithTag(BusHomeTags.favoriteRow(items[visible].key)).fetchSemanticsNodes().size)
+        assertEquals(0, composeTestRule.onAllNodesWithTag(BusHomeTags.favoriteRow(items[visible + 1].key)).fetchSemanticsNodes().size)
         composeTestRule.onNodeWithText("展开全部（还有 2 条）").assertIsDisplayed()
         composeTestRule.onNodeWithTag(BusHomeTags.FAVORITES_EXPAND_TOGGLE).performClick()
         assertEquals(listOf<BusHomeEvent>(BusHomeEvent.ToggleFavoritesExpanded), events)
 
-        // 展开后全部 6 条可见，按钮变为「收起」
+        // 展开后全部可见，按钮变为「收起」
         stateHolder.value = collapsed.copy(isFavoritesExpanded = true)
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag(BusHomeTags.LIST).performScrollToNode(hasText("收起"))
         composeTestRule.onNodeWithText("收起").assertIsDisplayed()
-        composeTestRule.onNodeWithTag(BusHomeTags.LIST).performScrollToNode(hasText("站6上车"))
-        composeTestRule.onNodeWithTag(BusHomeTags.favoriteRow(items[5].key)).assertIsDisplayed()
+        composeTestRule.onNodeWithTag(BusHomeTags.LIST).performScrollToNode(hasText("站${visible + 2}上车"))
+        composeTestRule.onNodeWithTag(BusHomeTags.favoriteRow(items[visible + 1].key)).assertIsDisplayed()
     }
 
     @Test

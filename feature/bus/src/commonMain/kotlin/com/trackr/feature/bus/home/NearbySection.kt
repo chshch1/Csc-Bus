@@ -166,7 +166,7 @@ private fun NearbyLineRow(line: NearbyLineUi, onClick: () -> Unit) {
         ) {
             LineBadge(name = line.lineName, modifier = Modifier.widthIn(max = badgeMax))
             Spacer(modifier = Modifier.width(dimens.spaceS))
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f).testTag(BusHomeTags.nearbyLineDirection(line.lineName))) {
                 Text(
                     text = line.direction,
                     style = MaterialTheme.typography.item,
