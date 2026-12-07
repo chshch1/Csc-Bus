@@ -326,4 +326,5 @@ AMAP_WEB_KEY=你的 Web 服务 Key
 ## 🌐 友情链接
 
 - [TV-Store](https://github.com/chshch1/TV-Store)：同作者的 Android TV 侧载工具。
+- [Heb-Logo](https://github.com/chshch1/Heb-Logo)：引用 TV-Store 台标的 IPTV 列表仓库。
 - [LINUX DO](https://linux.do/)：技术交流社区。
