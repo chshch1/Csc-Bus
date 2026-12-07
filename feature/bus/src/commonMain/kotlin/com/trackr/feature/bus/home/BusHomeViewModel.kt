@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.concurrent.Volatile
+import kotlin.time.Clock
 
 /**
  * v3 公交首页（重构计划第 19 步，原 `HomeViewModel`）。
@@ -67,7 +68,9 @@ class BusHomeViewModel(
     /** 把首页当前坐标发给搜索用（拆分前搜索直接读首页的 currentLat / currentLng）；为 null 时不发 */
     private val homeCoordinates: HomeCoordinates? = null,
     /** 长辈版卡片上的「读给我听」（§8.6） */
-    private val announcer: Announcer = NoAnnouncer
+    private val announcer: Announcer = NoAnnouncer,
+    /** 墙钟（毫秒）：用来按当前时段挑收藏 chips 的默认分组（06–09 上班通勤、16–19 回家线路）；测试可替换 */
+    private val wallClockMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() }
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BusHomeUiState())
@@ -86,6 +89,12 @@ class BusHomeViewModel(
     private var catchUpPollJob: Job? = null
 
     private var nextMessageId = 1L
+
+    /**
+     * 这次会话里用户是否手动点过收藏 chips。
+     * 点过之后就不再按时段自动切默认分组，避免用户在「全部 / 火车出差」里看得好好的被抢回去。
+     */
+    private var userTouchedGroupSelection = false
 
     /** 「本城全部线路」加载的代际号：切城市 / 切数据源会并发触发多次加载，只让最新一次的结果落地 */
     private var cityLinesGeneration = 0
@@ -198,12 +207,18 @@ class BusHomeViewModel(
                 }
         }
 
-        // 收藏分组；选中的分组被删了就回到「全部」
+        // 收藏分组；选中的分组被删了就回到「全部」。
+        // 同一个会话里用户还没手动点过 chips 时，按当前时段给默认分组：06–09 上班通勤、16–19 回家线路，其余「全部」。
         viewModelScope.launch {
             favorites.favoriteGroups.collect { groups ->
                 edit { state ->
                     val selected = state.selectedGroupId?.takeIf { id -> groups.any { it.id == id } }
-                    state.copy(favoriteGroups = groups, selectedGroupId = selected)
+                    val auto = if (!userTouchedGroupSelection) {
+                        defaultFavoriteGroupId(wallClockMillis(), groups)
+                    } else {
+                        null
+                    }
+                    state.copy(favoriteGroups = groups, selectedGroupId = auto ?: selected)
                 }
             }
         }
@@ -686,12 +701,28 @@ class BusHomeViewModel(
         setEngineMode(nextMode)
     }
 
-    /** 分组 chips：null =「全部」；不存在的分组当「全部」 */
+    /** 分组 chips：null =「全部」；不存在的分组当「全部」。点过之后本会话不再按时段自动切默认分组 */
     fun selectGroup(groupId: String?) {
+        userTouchedGroupSelection = true
         edit { state ->
             val valid = groupId?.takeIf { id -> state.favoriteGroups.any { it.id == id } }
             state.copy(selectedGroupId = valid)
         }
+    }
+
+    /**
+     * 回到首页 / 前台时按当前时段校正收藏 chips 的默认分组：
+     * 06:00–09:00 → 上班通勤，16:00–19:00 → 回家线路，其余 → 全部。
+     *
+     * 只在这个会话里用户还没手动点过 chips 时生效；点过就保留他的选择。
+     * 对应分组不在（没建或被删）时回落到「全部」。
+     */
+    fun refreshDefaultFavoriteGroup() {
+        if (userTouchedGroupSelection) return
+        val groups = _uiState.value.favoriteGroups
+        if (groups.isEmpty()) return
+        val auto = defaultFavoriteGroupId(wallClockMillis(), groups)
+        edit { state -> if (state.selectedGroupId == auto) state else state.copy(selectedGroupId = auto) }
     }
 
     /**

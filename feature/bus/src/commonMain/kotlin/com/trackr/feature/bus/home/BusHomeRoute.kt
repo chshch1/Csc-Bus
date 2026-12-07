@@ -31,8 +31,12 @@ fun BusHomeRoute(
         onStopOrDispose { viewModel.setPollingActive(false) }
     }
 
-    // 上一次定位失败的话，回到前台（多半刚从系统设置里开了定位 / 补了权限）静默再试一次，见 issue #34
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.retryLocationIfFailed() }
+    // 上一次定位失败的话，回到前台（多半刚从系统设置里开了定位 / 补了权限）静默再试一次，见 issue #34；
+    // 同时按当前时段校正收藏 chips 的默认分组（06–09 上班通勤、16–19 回家线路），用户手动点过就不动
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.retryLocationIfFailed()
+        viewModel.refreshDefaultFavoriteGroup()
+    }
 
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
