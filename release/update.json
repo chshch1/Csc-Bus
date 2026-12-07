@@ -2,11 +2,11 @@
   "versionCode": 1000100,
   "versionName": "0.1.0",
   "minSupportedVersionCode": 1,
-  "changelog": "style(home): 线路号栏上限从 2/5 收窄到 3/8",
+  "changelog": "chore: apply 0.1.0 patch (workflow_dispatch)",
   "downloadUrl": "https://github.com/chshch1/Csc-Bus/releases/tag/v0.1.0",
   "downloadUrls": {
     "arm64-v8a": "https://github.com/chshch1/Csc-Bus/releases/download/v0.1.0/CZBus_v0.1.0_release.apk"
   },
-  "publishTime": "2026-12-03",
+  "publishTime": "2026-12-07",
   "forceUpdate": false
 }
