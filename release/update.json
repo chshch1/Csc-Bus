@@ -2,7 +2,7 @@
   "versionCode": 1000100,
   "versionName": "0.1.0",
   "minSupportedVersionCode": 1,
-  "changelog": "chore: apply 0.1.0 patch (workflow_dispatch)",
+  "changelog": "feat(home): 收藏分组按时段默认（06–09 上班通勤、16–19 回家线路）",
   "downloadUrl": "https://github.com/chshch1/Csc-Bus/releases/tag/v0.1.0",
   "downloadUrls": {
     "arm64-v8a": "https://github.com/chshch1/Csc-Bus/releases/download/v0.1.0/CZBus_v0.1.0_release.apk"
