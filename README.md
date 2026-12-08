@@ -108,6 +108,7 @@ Release 包只出 `arm64-v8a` 一个 APK，约 7 MiB。3D 地图原生库与地�
 :feature:route       路线规划、路线详情、自绘线路示意
 :feature:favorites   收藏编辑、分组与排序
 :feature:me          我的、定时提醒、高德 Key、主题设置、关于与更新
+:baselineprofile     Baseline Profile 生成器 + Macrobenchmark（连真机测量）
 ```
 
 架构约定：
