@@ -207,11 +207,11 @@ jobs:
           mkdir -p out
           for f in androidApp/build/outputs/apk/release/*.apk; do
             [ -e "$f" ] || continue
-            cp "$f" "out/CZBus_v${VERSION_NAME}_release.apk"
+            cp "$f" "out/CscBus_v${VERSION_NAME}_release.apk"
           done
           for f in androidApp/build/outputs/apk/debug/*.apk; do
             [ -e "$f" ] || continue
-            cp "$f" "out/CZBus_v${VERSION_NAME}_debug.apk"
+            cp "$f" "out/CscBus_v${VERSION_NAME}_debug.apk"
           done
           ls -lh out || true
 
@@ -235,7 +235,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: CZBus_v${{ env.VERSION_NAME }}
+          name: CscBus_v${{ env.VERSION_NAME }}
           path: out/*.apk
           if-no-files-found: warn
           retention-days: 30

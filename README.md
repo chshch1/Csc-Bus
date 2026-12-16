@@ -39,7 +39,7 @@
 与上游相比，本仓库的主要调整：
 
 - **只保留 Android**：iOS 目标已移除，ABI 仅构建 `arm64-v8a`，产物只有一个包。
-- **改名并重新打包**：中文名「实时公交」，英文名 `CzBus`，包名 `com.csc.czbus`，产物名 `CZBus_v*_release.apk`。
+- **改名并重新打包**：中文名「实时公交」，英文名 `CzBus`，包名 `com.csc.czbus`，产物名 `CscBus_v*_release.apk`。
 - **内置更新**：检查、下载、校验和安装都在 App 内完成；更新元数据放在本仓库 `release/` 目录，不依赖应用商店。
 - **统一首页与详情布局**：附近站点和站点详情采用「方向一行 + 运营时间一行，到站时间右对齐」。
 
@@ -178,7 +178,7 @@ androidApp/build/outputs/apk/release/androidApp-arm64-v8a-release.apk
 CI 将产物复制为：
 
 ```text
-CZBus_v<versionName>_release.apk
+CscBus_v<versionName>_release.apk
 ```
 
 版本规则：
@@ -217,7 +217,7 @@ https://cdn.jsdelivr.net/gh/chshch1/Csc-Bus@main/release/update.json
   "minSupportedVersionCode": 1,
   "forceUpdate": false,
   "downloadUrls": {
-    "arm64-v8a": "https://github.com/chshch1/Csc-Bus/releases/download/v0.1.0/CZBus_v0.1.0_release.apk"
+    "arm64-v8a": "https://github.com/chshch1/Csc-Bus/releases/download/v0.1.0/CscBus_v0.1.0_release.apk"
   },
   "changelog": "取自 Release 正文"
 }
@@ -298,7 +298,7 @@ AMAP_WEB_KEY=你的 Web 服务 Key
 | 包名 | `com.github.u5151561.trackr` | `com.csc.czbus` |
 | 平台 | Android + iOS | 仅 Android |
 | ABI | 多 ABI | 仅 `arm64-v8a` |
-| 产物名 | `trackr-v*` | `CZBus_v*_release.apk` |
+| 产物名 | `trackr-v*` | `CscBus_v*_release.apk` |
 | 更新通道 | 上游仓库 `update` 分支 | 本仓库 `release/` 目录（main 分支） |
 | 首页与详情页 | ETA 与站数同排 | 方向一行 + 运营时间一行，到站右对齐 |
 | 分支 | — | 仅 `main`（代码与更新元数据） |

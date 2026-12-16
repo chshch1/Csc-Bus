@@ -45,7 +45,7 @@ jobs:
           IFS=. read -r MA MI PA <<< "$CORE"
           MA=${MA:-0}; MI=${MI:-0}; PA=${PA:-0}
           VC=$(( 1000000 + 10#$MA * 10000 + 10#$MI * 100 + 10#$PA ))
-          ASSET="CZBus_v${VN}_release.apk"
+          ASSET="CscBus_v${VN}_release.apk"
           {
             echo "TAG_NAME=$TAG"
             echo "VERSION_NAME=$VN"
